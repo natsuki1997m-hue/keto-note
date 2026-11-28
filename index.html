@@ -102,7 +102,7 @@ h1.pageTitle{font-size:24px;margin:18px 0 4px}
 
 /* 下のナビ */
 .nav{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
-.nav .wrap{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding-top:6px;padding-bottom:6px}
+.nav .wrap{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding-top:6px;padding-bottom:6px}
 .nav button{border:0;background:none;min-height:56px;border-radius:14px;font-size:14px;font-weight:700;color:var(--sub);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
 .nav button svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .nav button[aria-current="page"]{color:var(--pri);background:var(--pri-soft)}
@@ -181,6 +181,7 @@ h1.pageTitle{font-size:24px;margin:18px 0 4px}
 <main><div class="wrap" id="app"></div></main>
 <nav class="nav" aria-label="メニュー"><div class="wrap">
   <button data-tab="today"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4z"/><path d="M4 10h16M9 5v14"/></svg>きょう</button>
+  <button data-tab="bp"><svg viewBox="0 0 24 24"><path d="M3 12h4l2-5 4 10 2-5h6"/></svg>血圧</button>
   <button data-tab="my"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.4A4 4 0 0 1 19 10c0 5.600-7 10-7 10z"/></svg>マイフード</button>
   <button data-tab="set"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.100 2.100M16.300 16.300l2.100 2.100M5.600 18.400l2.100-2.100M16.300 7.700l2.100-2.100"/></svg>せってい</button>
 </div></nav>
@@ -207,7 +208,7 @@ var FOODS=RAW.map(function(a){return {id:a[0],gr:a[1],n:a[2],cat:a[3],al:a[4],pe
 
 /* ---------- 保存 ---------- */
 var KEY='keto-note-v1', storageOK=true;
-function blank(){return {goals:{},my:[],custom:[],days:{},recent:[]}}
+function blank(){return {goals:{},my:[],custom:[],days:{},recent:[],bp:{}}}
 function load(){
   try{
     localStorage.setItem(KEY+'-t','1'); localStorage.removeItem(KEY+'-t');
@@ -281,6 +282,39 @@ function viewToday(){
   return out;
 }
 
+/* ---------- 画面: 血圧 ---------- */
+var BPS=[['a','朝'],['n','昼'],['e','晩']];
+function nowHM(){var d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}
+function bpDay(s){return (S.bp&&S.bp[s])||{}}
+function bpHas(r){return r&&(r.hi||r.lo||r.pu)}
+function viewBP(){
+  var day=bpDay(D),out='<h1 class="pageTitle">血圧</h1><p class="lead">数字を入れると、時刻はスマホの今の時刻が自動で入ります。時刻は押して直せます。</p>';
+  BPS.forEach(function(sl){
+    var r=day[sl[0]]||{};
+    out+='<section class="card" data-bp="'+sl[0]+'"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px"><h3 style="margin:0">'+sl[1]+'</h3>'+
+      '<label style="display:flex;align-items:center;gap:6px;font-size:15px;color:var(--sub)">時刻<input type="time" data-f="t" value="'+esc(r.t||'')+'" aria-label="'+sl[1]+'の時刻" style="min-height:44px;padding:4px 8px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-size:17px"></label></div>'+
+      '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">'+
+      [['hi','最高血圧','mmHg'],['lo','最低血圧','mmHg'],['pu','脈拍','回/分']].map(function(f){return '<label class="field" style="margin:0"><span>'+f[1]+'</span><input data-f="'+f[0]+'" inputmode="numeric" pattern="[0-9]*" value="'+(r[f[0]]||'')+'" aria-label="'+sl[1]+'の'+f[1]+'" style="font-size:22px;font-weight:700;text-align:center"><span style="font-size:12px;color:var(--sub)">'+f[2]+'</span></label>'}).join('')+
+      '</div><div class="btnrow"><button class="btn sm" data-act="bpNow" data-slot="'+sl[0]+'">時刻を今にする</button>'+'<button class="btn sm" data-act="bpClear" data-slot="'+sl[0]+'" style="color:var(--danger)">消す</button>'+'</div></section>';
+  });
+  /* 最近の記録 */
+  var keys=Object.keys(S.bp||{}).filter(function(k){var d=S.bp[k];return BPS.some(function(sl){return bpHas(d[sl[0]])})}).sort().reverse().slice(0,14);
+  out+='<div class="card"><h3>最近の記録</h3>';
+  if(!keys.length)out+='<div class="meta">まだ記録がありません。</div>';
+  else out+='<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:15px"><thead><tr style="color:var(--sub);text-align:left"><th style="padding:6px 4px">日付</th><th style="padding:6px 4px"></th><th style="padding:6px 4px">時刻</th><th style="padding:6px 4px">血圧</th><th style="padding:6px 4px">脈拍</th></tr></thead><tbody>'+
+    keys.map(function(k){var d=S.bp[k],rows=BPS.filter(function(sl){return bpHas(d[sl[0]])});return rows.map(function(sl,i){var r=d[sl[0]];return '<tr style="border-top:1px solid var(--line)">'+(i===0?'<td rowspan="'+rows.length+'" style="padding:6px 4px;vertical-align:top;white-space:nowrap"><button class="btn sm" data-act="bpGo" data-d="'+k+'" style="min-height:36px">'+dateText(k)+'</button></td>':'')+'<td style="padding:6px 4px">'+sl[1]+'</td><td style="padding:6px 4px">'+esc(r.t||'—')+'</td><td style="padding:6px 4px;font-weight:700">'+(r.hi||'—')+' / '+(r.lo||'—')+'</td><td style="padding:6px 4px">'+(r.pu||'—')+'</td></tr>'}).join('')}).join('')+'</tbody></table></div>';
+  out+='</div>';
+  return out;
+}
+function bpSet(slot,f,v){
+  S.bp=S.bp||{};var d=S.bp[D]=S.bp[D]||{},r=d[slot]=d[slot]||{};
+  if(f==='t'){if(v)r.t=v;else delete r.t}
+  else{var n=parseInt(String(v).replace(/[^0-9]/g,''),10);if(n>0)r[f]=n;else delete r[f];if(!r.t&&bpHas(r))r.t=nowHM()}
+  if(!bpHas(r)&&!r.t)delete d[slot];
+  if(!Object.keys(d).length)delete S.bp[D];
+  save();
+}
+
 /* ---------- 画面: マイフード ---------- */
 function dishCard(d){
   var t=dishT(d.items,1);
@@ -316,10 +350,10 @@ function viewSet(){
 function render(){
   $('#banner').hidden=storageOK;
   $$('.nav button').forEach(function(b){b.setAttribute('aria-current',b.dataset.tab===tab?'page':'false')});
-  $('#dateBar').hidden=tab!=='today';
+  $('#dateBar').hidden=tab!=='today'&&tab!=='bp';
   $('#dateText').textContent=dateText(D); $('#dateInput').value=D;
   $('#todayBtn').hidden=D===iso(new Date());
-  $('#app').innerHTML = tab==='today'?viewToday():tab==='my'?viewMy():viewSet();
+  $('#app').innerHTML = tab==='today'?viewToday():tab==='bp'?viewBP():tab==='my'?viewMy():viewSet();
 }
 
 /* ---------- シート共通 ---------- */
@@ -635,7 +669,7 @@ function openCustom(name,done){
     '<label class="field"><span>この数字は何gあたり？（100gあたりなら100、1個50gなら50）</span><div class="amount" style="margin:0"><input id="cb" inputmode="decimal" value="100"><span>g あたり</span></div></label>'+
     '<div class="grid2"><label class="field"><span>脂質（g）</span><input id="cf" inputmode="decimal"></label><label class="field"><span>糖質（g）</span><input id="cc" inputmode="decimal"></label><label class="field"><span>たんぱく質（g）</span><input id="cp" inputmode="decimal"></label><label class="field"><span>カロリー（kcal）</span><input id="ck" inputmode="decimal" placeholder="空欄で自動"></label></div>'+
     '<label class="field"><span>いつも食べる量（g）※入れると、食事に追加するとき最初から入ります</span><input id="cd" inputmode="decimal" placeholder="例：30"></label>'+
-    '<button class="btn primary big" data-save>登録する</button><p class="note" style="text-align:center;margin-top:10px">アプリの版：v13（まとめて登録 1つずつグラム入力対応）</p></div>',true);
+    '<button class="btn primary big" data-save>登録する</button><p class="note" style="text-align:center;margin-top:10px">アプリの版：v17（血圧の記録）（まとめて登録 1つずつグラム入力対応）</p></div>',true);
   var b=sh.box; $('[data-x]',b).onclick=sh.close;
   $('[data-parse]',b).onclick=function(){
     var list=parseMulti($('#paste',b).value), pn=$('#pn',b), mu=$('#multi',b);
@@ -775,6 +809,11 @@ $('#app').addEventListener('click',function(e){
   var act=b.dataset.act, m=b.dataset.meal, id=b.dataset.id;
   if(act==='add')openPicker({mode:'meal',title:mealName(m)+'に追加',onPick:function(kind,obj,v){if(kind==='dish')addDish(m,obj,v);else addFood(m,obj,v)},
     onTweak:function(dish,v){openNewDish(m,dish.items.map(function(i){return {n:i.n,g:+(i.g*v).toFixed(1),per:i.per}}),dish.name)}});
+  else if(act==='bpNow'){bpSet(b.dataset.slot,'t',nowHM());render();toast('時刻を今にしました')}
+  else if(act==='bpClear'){
+    if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent='もう一度押す';setTimeout(function(){b.dataset.armed='0';b.textContent='消す'},3000);return}
+    if(S.bp&&S.bp[D]){delete S.bp[D][b.dataset.slot];if(!Object.keys(S.bp[D]).length)delete S.bp[D]}save();render();toast('消しました')}
+  else if(act==='bpGo'){D=b.dataset.d;render();window.scrollTo(0,0)}
   else if(act==='newDishMeal')openNewDish(m,[],'');
   else if(act==='edit')openEntry(m,id);
   else if(act==='toggle'){open[id]=!open[id];render()}
@@ -797,8 +836,16 @@ if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch
     if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent='今の記録を上書きします。もう一度押す';setTimeout(function(){b.dataset.armed='0';b.textContent='読み込む'},4000);return}
     doImport(v)}
 });
+$('#app').addEventListener('input',function(e){
+  var t=e.target,sec=t.closest&&t.closest('[data-bp]');
+  if(sec&&t.dataset.f&&t.dataset.f!=='t'){
+    bpSet(sec.dataset.bp,t.dataset.f,t.value);
+    var ti=$('[data-f="t"]',sec);if(ti&&!ti.value){var r=(S.bp[D]||{})[sec.dataset.bp];if(r&&r.t)ti.value=r.t}
+  }
+});
 $('#app').addEventListener('change',function(e){
-  var t=e.target;
+  var t=e.target,sec=t.closest&&t.closest('[data-bp]');
+  if(sec&&t.dataset.f){bpSet(sec.dataset.bp,t.dataset.f,t.value);return}
   if(t.id&&t.id.indexOf('g_')===0){var k=t.id.slice(2),v=toNum(t.value);if(v>0)S.goals[k]=v;else{delete S.goals[k];t.value=''}save()}
   if(t.id==='bkfile'&&t.files[0]){var fr=new FileReader();fr.onload=function(){$('#bk').value=fr.result;doImport(fr.result)};fr.readAsText(t.files[0])}
 });
